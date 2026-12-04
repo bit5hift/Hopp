@@ -47,8 +47,16 @@ pub fn set_mode_record() {
 pub fn foreground_info() -> String {
     #[cfg(windows)]
     unsafe {
-        use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId};
-        let fg = GetForegroundWindow();
+        window_info(windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow())
+    }
+    #[cfg(not(windows))]
+    String::new()
+}
+
+#[cfg(windows)]
+unsafe fn window_info(fg: windows::Win32::Foundation::HWND) -> String {
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetWindowTextW, GetWindowThreadProcessId};
         let mut pid = 0u32;
         GetWindowThreadProcessId(fg, Some(&mut pid));
         let mut cls = [0u16; 128];
@@ -61,8 +69,6 @@ pub fn foreground_info() -> String {
             String::from_utf16_lossy(&title[..t.min(128)])
         )
     }
-    #[cfg(not(windows))]
-    String::new()
 }
 
 static INSTALLED: AtomicBool = AtomicBool::new(false);
@@ -151,12 +157,18 @@ mod imp {
                 let up = msg == WM_KEYUP || msg == WM_SYSKEYUP;
                 let held = HELD.load(Ordering::SeqCst);
                 let replayed = RELEASED_TO_OS.load(Ordering::SeqCst);
-                if is_win || held || replayed {
+                #[cfg(debug_assertions)]
+                {
                     let fg = GetForegroundWindow();
                     let mut pid = 0u32;
                     GetWindowThreadProcessId(fg, Some(&mut pid));
+                    // Retard entre l'appui réel et l'appel du hook (ms) : au-delà du délai
+                    // de Windows, l'appui passe sans nous.
+                    let late = windows::Win32::System::SystemInformation::GetTickCount().wrapping_sub(kb.time);
+                    // Lettres et chiffres masqués : on ne note jamais ce qui est tapé.
+                    let shown = if (0x30..=0x5A).contains(&vk) { "txt".to_string() } else { format!("{vk:#04x}") };
                     super::debug_log(&format!(
-                        "key vk={vk:#04x} msg={msg:#06x} flags={:#x} held={held} replayed={replayed} mode={mode} fg_pid={pid} self={}",
+                        "key vk={shown} msg={msg:#06x} flags={:#x} held={held} replayed={replayed} mode={mode} fg_pid={pid} self={} retard={late}ms",
                         kb.flags.0,
                         pid == std::process::id()
                     ));
@@ -224,6 +236,66 @@ mod imp {
         CallNextHookEx(None, code, wparam, lparam)
     }
 
+    /// Mode dev : deux témoins indépendants du hook, pour comprendre ce que Windows voit.
+    /// - chaque changement de fenêtre au premier plan ;
+    /// - la touche Windows vue par l'entrée brute (Raw Input). Si l'entrée brute voit un
+    ///   appui que le hook n'a pas noté, c'est que l'appui est passé sans nous.
+    #[cfg(debug_assertions)]
+    mod diag {
+        use windows::core::w;
+        use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+        use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
+        use windows::Win32::UI::Input::{
+            GetRawInputData, RegisterRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RIDEV_INPUTSINK, RID_INPUT,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DefWindowProcW, RegisterClassW, EVENT_SYSTEM_FOREGROUND, WINDOW_EX_STYLE, WINEVENT_OUTOFCONTEXT, WM_INPUT,
+            WNDCLASSW, WS_OVERLAPPED,
+        };
+
+        unsafe extern "system" fn on_fg(_: HWINEVENTHOOK, _: u32, hwnd: HWND, _: i32, _: i32, _: u32, _: u32) {
+            super::super::debug_log(&format!("premier plan -> {}", super::super::window_info(hwnd)));
+        }
+
+        unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+            if msg == WM_INPUT {
+                let mut raw = RAWINPUT::default();
+                let mut size = std::mem::size_of::<RAWINPUT>() as u32;
+                let n = GetRawInputData(
+                    HRAWINPUT(lp.0 as *mut _),
+                    RID_INPUT,
+                    Some(&mut raw as *mut _ as *mut _),
+                    &mut size,
+                    std::mem::size_of::<RAWINPUTHEADER>() as u32,
+                );
+                if n != u32::MAX && raw.header.dwType == 1 {
+                    let k = raw.data.keyboard;
+                    if k.VKey == 0x5B || k.VKey == 0x5C {
+                        let up = k.Flags & 1 != 0;
+                        super::super::debug_log(&format!("brut: Win {}", if up { "relâchée" } else { "appuyée" }));
+                    }
+                }
+            }
+            DefWindowProcW(hwnd, msg, wp, lp)
+        }
+
+        pub unsafe fn install() {
+            let _ = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, Some(on_fg), 0, 0, WINEVENT_OUTOFCONTEXT);
+            let class = w!("HoppKeyDiag");
+            let wc = WNDCLASSW { lpfnWndProc: Some(wndproc), lpszClassName: class, ..Default::default() };
+            RegisterClassW(&wc);
+            let Ok(hwnd) = CreateWindowExW(WINDOW_EX_STYLE(0), class, w!(""), WS_OVERLAPPED, 0, 0, 0, 0, None, None, None, None) else {
+                super::super::debug_log("diag: fenêtre d'entrée brute impossible");
+                return;
+            };
+            let dev = RAWINPUTDEVICE { usUsagePage: 1, usUsage: 6, dwFlags: RIDEV_INPUTSINK, hwndTarget: hwnd };
+            match RegisterRawInputDevices(&[dev], std::mem::size_of::<RAWINPUTDEVICE>() as u32) {
+                Ok(()) => super::super::debug_log("diag: entrée brute et premier plan suivis"),
+                Err(e) => super::super::debug_log(&format!("diag: entrée brute refusée : {e}")),
+            }
+        }
+    }
+
     pub fn spawn() {
         std::thread::Builder::new()
             .name("hopp-winkey".into())
@@ -235,6 +307,8 @@ mod imp {
                     return;
                 }
                 super::debug_log("hook: installé");
+                #[cfg(debug_assertions)]
+                diag::install();
                 let mut msg = MSG::default();
                 while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                     let _ = TranslateMessage(&msg);
