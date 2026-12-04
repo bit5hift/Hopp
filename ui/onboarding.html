@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Bienvenue dans Hopp</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/panel.css">
+<link rel="stylesheet" href="css/onboarding.css">
+</head>
+<body>
+<div class="panel ob" role="dialog" aria-label="Bienvenue dans Hopp">
+  <div class="drag" data-tauri-drag-region></div>
+  <div class="winctl">
+    <button id="skip" class="close" aria-label="Passer la présentation"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.4"/></svg></button>
+  </div>
+
+  <header data-tauri-drag-region>
+    <img src="img/logo.svg" width="30" height="30" alt="">
+    <span class="word">hopp</span>
+    <span class="grow"></span>
+    <span class="muted step-of" id="stepOf">Étape 1 sur 4</span>
+  </header>
+
+  <div class="stage">
+    <section data-step="0">
+      <h1 class="hero">Tape. Hop. C’est ouvert.</h1>
+      <p class="intro">Hopp apparaît quand tu appuies sur ton raccourci. Tu tapes quelques lettres, tu appuies sur Entrée, c’est lancé. Applications, jeux, réglages : tout au même endroit, gratuitement.</p>
+      <div class="three">
+        <div class="tip"><b>1</b><span>Appuie sur ton raccourci</span></div>
+        <div class="tip"><b>2</b><span>Tape ce que tu cherches</span></div>
+        <div class="tip"><b>3</b><span>Entrée pour ouvrir, Échap pour fermer</span></div>
+      </div>
+    </section>
+
+    <section data-step="1" hidden>
+      <h1>Choisis ton raccourci</h1>
+      <p class="intro small">C’est la touche qui fera apparaître Hopp. Tu pourras la changer à tout moment dans les paramètres.</p>
+      <div class="keys" id="keys"></div>
+      <div class="error" id="hkErr"></div>
+    </section>
+
+    <section data-step="2" hidden>
+      <h1>Où chercher tes apps et tes jeux ?</h1>
+      <p class="intro small" id="srcIntro">Hopp a trouvé ces bibliothèques sur ton PC. Décoche celles que tu ne veux pas voir dans les résultats.</p>
+      <div class="sources" id="sources"></div>
+    </section>
+
+    <section data-step="3" hidden class="done">
+      <h1>C’est prêt.</h1>
+      <p class="intro small">Ferme cette fenêtre et essaie tout de suite. Hopp reste discret près de l’horloge, dans la barre des tâches.</p>
+      <div class="caps" id="caps"></div>
+      <label class="check"><input type="checkbox" id="boot"> Lancer Hopp au démarrage de Windows</label>
+    </section>
+  </div>
+
+  <footer>
+    <div class="dots" id="dots" aria-hidden="true"></div>
+    <span class="grow"></span>
+    <button class="btn big" id="back" hidden>Retour</button>
+    <button class="btn big primary" id="next">Commencer</button>
+  </footer>
+</div>
+<script type="module" src="js/onboarding.js"></script>
+</body>
+</html>

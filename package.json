@@ -1,0 +1,14 @@
+{
+  "name": "hopp",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Hopp, le lanceur rapide et gratuit pour Windows",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

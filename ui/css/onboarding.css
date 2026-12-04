@@ -1,0 +1,63 @@
+.ob { flex-direction: column; padding: 40px 48px 28px; }
+.ob header { display: flex; align-items: center; gap: 10px; position: relative; z-index: 6; }
+.ob header img { border-radius: 7px; }
+.ob .word { font-family: var(--display); font-weight: 700; font-size: 20px; }
+.ob .step-of { font-size: 13px; margin-right: 34px; }
+.grow { flex: 1; }
+
+.stage { flex: 1; display: flex; flex-direction: column; justify-content: center; position: relative; z-index: 6; }
+.stage section { animation: enter 320ms var(--spring); }
+@keyframes enter { from { opacity: 0; transform: translateX(18px); } }
+.stage h1 { font-size: 34px; margin-bottom: 14px; }
+.stage h1.hero { font-size: 44px; line-height: 1.1; max-width: 620px; margin-bottom: 18px; }
+.intro { font-size: 17px; line-height: 1.55; color: var(--text-2); max-width: 620px; }
+.intro.small { font-size: 15px; }
+
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 30px; max-width: 620px; }
+.tip { padding: 16px; border-radius: 12px; background: var(--fill); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.tip b { font-family: var(--display); font-size: 22px; color: var(--lime); font-weight: 600; }
+
+.keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.key {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px 18px; min-height: 112px;
+  border-radius: 14px; cursor: pointer; text-align: left;
+  background: var(--fill); border: 2px solid var(--line);
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms var(--spring);
+}
+.key:hover { transform: translateY(-1px); }
+.key[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: var(--accent); }
+.key .capsrow { display: flex; gap: 6px; flex-wrap: wrap; }
+.key .kt { font-size: 15px; font-weight: 600; }
+.key .kd { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.key.recording .capsrow .keycap { border-color: var(--accent); }
+.error { margin-top: 10px; }
+
+.sources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
+.src {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; cursor: pointer; text-align: left;
+  background: var(--fill); border: 1px solid var(--line);
+}
+.src .si { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-weight: 600; font-size: 12px; color: #fff; flex: none; }
+.src .st { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.src .sn { font-size: 14px; font-weight: 500; }
+.src .sc { font-size: 12px; color: var(--muted); }
+.src .switch { pointer-events: none; width: 40px; height: 24px; }
+.src .switch::after { width: 18px; height: 18px; }
+.src[aria-checked="true"] .switch { background: var(--accent); }
+.src[aria-checked="true"] .switch::after { transform: translateX(16px); }
+
+.done { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.done h1 { font-size: 40px; }
+.done .intro { max-width: 520px; }
+.caps { display: flex; gap: 8px; margin-top: 26px; }
+.caps .keycap { animation: press 1.6s ease-in-out infinite; }
+.caps .keycap:nth-child(2) { animation-delay: .08s; }
+@keyframes press { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(3px); border-bottom-width: 1px; } }
+.check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); margin-top: 26px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+.ob footer { display: flex; align-items: center; gap: 12px; position: relative; z-index: 6; }
+.dots { display: flex; gap: 6px; }
+.dots span { height: 8px; width: 8px; border-radius: 4px; background: var(--off); transition: width 260ms var(--spring), background 200ms ease; }
+.dots span.past { background: var(--accent); }
+.dots span.on { width: 24px; background: var(--lime); }
