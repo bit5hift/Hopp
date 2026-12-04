@@ -1,0 +1,170 @@
+/* Hopp : jetons de design communs aux trois fenêtres. */
+
+@font-face {
+  font-family: "Geist";
+  src: url("../fonts/geist.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191-2194, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("../fonts/geist-ext.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("../fonts/space-grotesk.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: block;
+}
+
+:root {
+  --violet: #6E56F8;
+  --lime: #C8F560;
+  --accent: var(--violet);
+  --alpha: 0.78;
+
+  --bg-rgb: 13, 11, 20;
+  --bg: rgba(var(--bg-rgb), var(--alpha));
+  --text: #F4F2FF;
+  --text-2: #CFCBE0;
+  --muted: #8A86A0;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-2: rgba(255, 255, 255, 0.12);
+  --fill: rgba(255, 255, 255, 0.04);
+  --fill-2: rgba(255, 255, 255, 0.07);
+  --key-bg: #221E30;
+  --key-line: #353048;
+  --off: #353048;
+  --sel: color-mix(in srgb, var(--accent) 22%, transparent);
+  --sel-line: color-mix(in srgb, var(--accent) 50%, transparent);
+
+  /* Geist pour toute l'interface ; Space Grotesk reste réservée au nom « hopp ». */
+  --font: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display: "Geist", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --brand: "Space Grotesk", "Geist", sans-serif;
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg-rgb: 250, 249, 255;
+  --text: #14121C;
+  --text-2: #3A3648;
+  --muted: #5F5B70;
+  --line: rgba(20, 18, 28, 0.08);
+  --line-2: rgba(20, 18, 28, 0.14);
+  --fill: rgba(20, 18, 28, 0.04);
+  --fill-2: rgba(20, 18, 28, 0.07);
+  --key-bg: #FFFFFF;
+  --key-line: #D6D3E3;
+  --off: #CFCCDC;
+  --sel: color-mix(in srgb, var(--accent) 16%, transparent);
+  --sel-line: color-mix(in srgb, var(--accent) 45%, transparent);
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--font);
+  color: var(--text);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "ss01", "cv11";
+  letter-spacing: -0.005em;
+  user-select: none;
+  cursor: default;
+}
+
+button { font: inherit; color: inherit; }
+input, select { font: inherit; }
+
+button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--fill-2); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--line-2); }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Touches de clavier dessinées. */
+.keycap {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 30px; padding: 5px 10px; border-radius: 8px;
+  background: var(--key-bg); border: 1px solid var(--key-line); border-bottom-width: 3px;
+  font-family: var(--display); font-weight: 600; font-size: 14px; color: var(--text);
+  white-space: nowrap;
+}
+.keycap.big { min-width: 52px; padding: 14px 20px; border-radius: 12px; border-bottom-width: 4px; font-size: 24px; }
+
+.kbd {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 2px 7px; min-width: 22px; border-radius: 5px;
+  border: 1px solid var(--line-2); color: var(--text); font-size: 12px; line-height: 16px;
+}
+
+/* Interrupteur. */
+.switch {
+  width: 44px; height: 26px; border-radius: 13px; position: relative; flex: none;
+  border: none; cursor: pointer; padding: 0; background: var(--off);
+  transition: background 160ms ease;
+}
+.switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 10px;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3);
+  transition: transform 220ms var(--spring);
+}
+.switch[aria-checked="true"] { background: var(--accent); }
+.switch[aria-checked="true"]::after { transform: translateX(18px); }
+
+/* Boutons. */
+.btn {
+  height: 40px; padding: 0 16px; border-radius: 10px; cursor: pointer;
+  background: transparent; border: 1px solid var(--line-2); color: var(--text); font-size: 14px;
+  display: inline-flex; align-items: center; gap: 8px;
+  transition: background 120ms ease, transform 120ms ease;
+}
+.btn:hover { background: var(--fill); }
+.btn:active { transform: scale(0.98); }
+.btn.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.big { height: 44px; padding: 0 24px; font-size: 15px; }
+.btn[disabled] { opacity: .5; cursor: default; }
+
+/* Pastille d'app (icône ou initiales). */
+.appicon {
+  width: 36px; height: 36px; flex: none; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--display); font-weight: 600; font-size: 13px; color: #fff;
+  overflow: hidden;
+}
+.appicon img { width: 32px; height: 32px; object-fit: contain; }
+.appicon.has-img { background: transparent !important; }
+.appicon.cover img { width: 36px; height: 36px; object-fit: cover; border-radius: 9px; }
+
+/* Barre de titre maison (fenêtres sans bordure). */
+.winctl {
+  position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; z-index: 10;
+}
+.winctl button {
+  width: 32px; height: 32px; border-radius: 8px; border: none; background: transparent; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: var(--muted);
+}
+.winctl button:hover { background: var(--fill-2); color: var(--text); }
+.winctl button.close:hover { background: #C42B1C; color: #fff; }

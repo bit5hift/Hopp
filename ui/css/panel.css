@@ -1,0 +1,21 @@
+/* Fenêtres « panneau » : paramètres et présentation. */
+.panel {
+  position: fixed; inset: 0; display: flex; overflow: hidden;
+  background: rgba(var(--bg-rgb), calc(var(--alpha) + 0.08));
+}
+html:not(.native) .panel { border-radius: 18px; border: 1px solid rgba(255,255,255,0.09); }
+.drag { position: absolute; left: 0; right: 90px; top: 0; height: 44px; z-index: 5; }
+
+h1 { margin: 0; font-family: var(--display); font-weight: 600; letter-spacing: -0.025em; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+
+.rec {
+  display: flex; gap: 6px; align-items: center; padding: 6px; border-radius: 10px; min-height: 44px;
+  background: transparent; border: 1px solid var(--line-2); cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.rec:hover { background: var(--fill); }
+.rec.recording { background: var(--sel); border-color: var(--accent); }
+.rec .rec-hint { font-size: 12px; color: var(--muted); padding: 0 6px; }
+.error { color: #FF8A7A; font-size: 13px; min-height: 18px; }
