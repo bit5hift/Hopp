@@ -23,6 +23,18 @@ pub enum Tap {
     Recorded,
 }
 
+/// Raccourci « relais » enregistré par Hopp (RegisterHotKey) quand la touche Windows sert
+/// de raccourci. Sur un appui de Win seule, le hook simule ce raccourci : Windows envoie
+/// alors WM_HOTKEY à Hopp, ce qui lui donne le droit de passer au premier plan. Sans ça,
+/// Windows refuse le premier plan (l'appui a été avalé), Hopp perd le focus aussitôt
+/// et la fenêtre précédente ou le menu Démarrer reprend la main.
+pub const RELAY_ACCEL: &str = "ctrl+alt+shift+F24";
+static RELAY: AtomicBool = AtomicBool::new(false);
+
+pub fn set_relay(on: bool) {
+    RELAY.store(on, Ordering::SeqCst);
+}
+
 pub fn set_mode_toggle(on: bool) {
     MODE.store(if on { 1 } else { 0 }, Ordering::SeqCst);
 }
@@ -104,7 +116,7 @@ mod imp {
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY,
-        VIRTUAL_KEY, VK_LWIN, VK_RWIN,
+        KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_LWIN, VK_RWIN,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, SetWindowsHookExW, TranslateMessage,
@@ -180,6 +192,20 @@ mod imp {
                         // Win tapée seule : on avale le relâchement, Windows n'a rien vu.
                         HELD.store(false, Ordering::SeqCst);
                         let tap = if mode == 2 { Tap::Recorded } else { Tap::Toggle };
+                        if matches!(tap, Tap::Toggle) && RELAY.load(Ordering::SeqCst) {
+                            // Ctrl+Alt+Maj+F24, injecté : il passe le hook et déclenche WM_HOTKEY chez Hopp.
+                            const F24: u16 = 0x87;
+                            let (ctrl, alt, shift) = (0x11u16, 0x12u16, 0x10u16);
+                            let up = KEYEVENTF_KEYUP;
+                            let none = KEYBD_EVENT_FLAGS(0);
+                            let inputs = [
+                                key(ctrl, 0, none), key(alt, 0, none), key(shift, 0, none), key(F24, 0, none),
+                                key(F24, 0, up), key(shift, 0, up), key(alt, 0, up), key(ctrl, 0, up),
+                            ];
+                            SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+                            super::debug_log("tap: relais Ctrl+Alt+Maj+F24 envoyé");
+                            return LRESULT(1);
+                        }
                         std::thread::spawn(move || {
                             if let Some(cb) = CALLBACK.get() {
                                 cb(tap);

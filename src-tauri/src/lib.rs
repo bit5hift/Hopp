@@ -141,9 +141,20 @@ fn apply_hotkey(app: &AppHandle, hk: &Hotkey) -> Result<(), String> {
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
     if hk.is_win_key() {
+        let relay = gs
+            .on_shortcut(winkey::RELAY_ACCEL, |app, _sc, ev| {
+                if ev.state == ShortcutState::Pressed {
+                    winkey::debug_log("relais: WM_HOTKEY reçu");
+                    toggle_launcher(app);
+                }
+            })
+            .is_ok();
+        winkey::set_relay(relay);
+        winkey::debug_log(&format!("raccourci: touche Windows (relais={relay})"));
         winkey::set_mode_toggle(true);
         return Ok(());
     }
+    winkey::set_relay(false);
     winkey::set_mode_toggle(false);
     gs.on_shortcut(hk.accel.as_str(), |app, _sc, ev| {
         if ev.state == ShortcutState::Pressed {
