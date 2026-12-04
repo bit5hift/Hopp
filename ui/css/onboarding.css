@@ -61,3 +61,21 @@
 .dots span { height: 8px; width: 8px; border-radius: 4px; background: var(--off); transition: width 260ms var(--spring), background 200ms ease; }
 .dots span.past { background: var(--accent); }
 .dots span.on { width: 24px; background: var(--lime); }
+
+/* Fond « Aurore », comme la tuile du logo : violet → bleu, lueurs rose et cyan. */
+.ob {
+  background:
+    radial-gradient(70% 60% at 0% 0%, rgba(255, 95, 210, 0.32), transparent 70%),
+    radial-gradient(65% 60% at 100% 100%, rgba(60, 200, 255, 0.28), transparent 70%),
+    linear-gradient(135deg, rgba(139, 92, 255, 0.55) 0%, rgba(91, 61, 240, 0.42) 50%, rgba(45, 71, 232, 0.5) 100%),
+    rgba(13, 11, 20, 0.86);
+  color: #F4F2FF;
+  --text: #F4F2FF; --text-2: #E2DEF5; --muted: #B9B3D6;
+  --fill: rgba(255, 255, 255, 0.08); --line: rgba(255, 255, 255, 0.14); --off: rgba(255, 255, 255, 0.22);
+}
+.ob .btn.big:not(.primary) { border-color: rgba(255,255,255,.28); }
+.ob .btn.primary { background: #FFFFFF; color: #3A23C9; }
+.ob .keycap { background: rgba(13, 11, 20, 0.45); border-color: rgba(255, 255, 255, 0.22); }
+.ob .key[aria-pressed="true"] { background: rgba(255, 255, 255, 0.14); border-color: #FFFFFF; }
+.ob .src[aria-checked="true"] .switch { background: var(--lime); }
+.ob .src[aria-checked="true"] .switch::after { background: #1A1530; }

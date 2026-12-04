@@ -43,21 +43,16 @@ html:not(.native) .launcher { inset: 0; border-radius: 18px; border: 1px solid r
 .row .kind { font-size: 12px; color: var(--muted); }
 .row .badge { font-size: 12px; color: var(--text-2); padding: 3px 9px; border-radius: 999px; background: var(--fill-2); white-space: nowrap; }
 
-/* Le point lime qui saute d'un résultat à l'autre. */
-.hopdot {
-  position: absolute; left: 18px; top: 0; width: 8px; height: 8px; border-radius: 4px;
+/* Le point lime : il saute sur la ligne sélectionnée. */
+.row { position: relative; }
+.row .dot {
+  position: absolute; left: 9px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 4px;
   background: var(--lime); box-shadow: 0 0 10px rgba(200,245,96,0.6);
-  transition: transform 240ms var(--spring), opacity 120ms ease;
-  pointer-events: none; opacity: 0;
+  transform: scale(0) translateY(-6px); opacity: 0;
+  transition: transform 180ms cubic-bezier(.34,1.8,.64,1), opacity 120ms ease;
+  pointer-events: none;
 }
-.hopdot.on { opacity: 1; }
-.hopdot.hop { animation: hop 260ms ease-out; }
-@keyframes hop {
-  0% { scale: 1 1; }
-  35% { scale: .7 1.35; }
-  70% { scale: 1.25 .8; }
-  100% { scale: 1 1; }
-}
+.row[aria-selected="true"] .dot { transform: none; opacity: 1; }
 
 .empty { padding: 64px 24px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.6; }
 .empty strong { color: var(--text); font-weight: 500; }

@@ -7,7 +7,6 @@ if (inTauri) document.documentElement.classList.add('native');
 const $q = document.getElementById('q');
 const $results = document.getElementById('results');
 const $list = document.getElementById('list');
-const $dot = document.getElementById('hopdot');
 const $actions = document.getElementById('actions');
 const $actionLabel = document.getElementById('actionLabel');
 const $status = document.getElementById('status');
@@ -129,7 +128,10 @@ function render() {
       const badge = document.createElement('span');
       badge.className = 'badge';
       badge.textContent = e.badge;
-      row.append(icon, txt, badge);
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.setAttribute('aria-hidden', 'true');
+      row.append(dot, icon, txt, badge);
       $list.append(row);
     }
   }
@@ -144,33 +146,20 @@ function render() {
 
   sel = Math.min(sel, Math.max(flat.length - 1, 0));
   closeActions();
-  updateSelection(false);
+  updateSelection();
 }
 
-function updateSelection(animate = true) {
+function updateSelection() {
   $list.querySelectorAll('.row[aria-selected="true"]').forEach((r) => r.setAttribute('aria-selected', 'false'));
   const row = document.getElementById('opt-' + sel);
   const cur = flat[sel];
   $actionLabel.textContent = cur ? (cur.kind === 'game' ? 'Lancer le jeu' : cur.kind === 'command' ? 'Exécuter' : 'Ouvrir') : 'Chercher sur le web';
   if (!row) {
-    $dot.classList.remove('on');
     $q.removeAttribute('aria-activedescendant');
     return;
   }
   row.setAttribute('aria-selected', 'true');
   $q.setAttribute('aria-activedescendant', row.id);
-  const y = $list.offsetTop + row.offsetTop + row.offsetHeight / 2 - 4;
-  if (!animate) $dot.style.transition = 'none';
-  $dot.style.transform = `translateY(${y}px)`;
-  $dot.classList.add('on');
-  if (animate) {
-    $dot.classList.remove('hop');
-    void $dot.offsetWidth;
-    $dot.classList.add('hop');
-  } else {
-    void $dot.offsetWidth;
-    $dot.style.transition = '';
-  }
   row.scrollIntoView({ block: 'nearest' });
 }
 
