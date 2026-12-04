@@ -105,6 +105,13 @@ pub fn debug_log(line: &str) {
     let _ = line;
 }
 
+/// Touche « masque » : une touche sans effet (0xE8, comme AutoHotkey) envoyée pendant que
+/// Win est tenue. Windows croit alors à une combinaison et n'ouvre pas Démarrer au relâchement.
+pub fn mask() {
+    #[cfg(windows)]
+    imp::mask();
+}
+
 /// Remet le hook en tête de la chaîne des hooks clavier (voir `imp::refresh`).
 pub fn refresh() {
     #[cfg(windows)]
@@ -300,6 +307,14 @@ mod imp {
                 Err(e) => super::super::debug_log(&format!("diag: entrée brute refusée : {e}")),
             }
         }
+    }
+
+    pub fn mask() {
+        let inputs = [key(0xE8, 0, KEYBD_EVENT_FLAGS(0)), key(0xE8, 0, KEYEVENTF_KEYUP)];
+        unsafe {
+            SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+        }
+        super::debug_log("fenêtre: Win vue par Hopp, masque envoyé");
     }
 
     /// Fil du hook, pour lui demander de se réinstaller.

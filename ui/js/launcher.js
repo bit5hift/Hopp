@@ -343,6 +343,31 @@ window.addEventListener('blur', () => {
   setTimeout(() => { if (!document.hasFocus()) invoke('hide_launcher_cmd'); }, 60);
 });
 
+// Touche Windows comme raccourci : quand Hopp a le focus, l'appui arrive ici et pas au
+// hook clavier. Le côté Rust envoie une touche masque (pas de menu Démarrer), puis Hopp
+// se ferme au relâchement si Win a été tapée seule.
+let winDown = false;
+let winAlone = false;
+window.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Meta' || ev.key === 'OS') {
+    if (!ev.repeat && !winDown) {
+      winDown = true;
+      winAlone = true;
+      invoke('win_key_in_window', { down: true, alone: true });
+    }
+    ev.preventDefault();
+  } else if (winDown) {
+    winAlone = false;
+  }
+}, true);
+window.addEventListener('keyup', (ev) => {
+  if ((ev.key === 'Meta' || ev.key === 'OS') && winDown) {
+    winDown = false;
+    invoke('win_key_in_window', { down: false, alone: winAlone });
+  }
+}, true);
+window.addEventListener('blur', () => { winDown = false; });
+
 // ------------------------------------------------------------------ démarrage
 
 (async () => {

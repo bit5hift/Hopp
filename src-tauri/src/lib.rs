@@ -417,6 +417,23 @@ fn finish_onboarding(app: AppHandle, state: St<'_>) {
     show_launcher(&app);
 }
 
+/// La touche Windows arrive dans la fenêtre de Hopp elle-même : quand Hopp est au premier
+/// plan, Windows ne passe pas cet appui à notre hook clavier. On le gère donc ici :
+/// à l'appui, touche masque (pas de Démarrer) ; au relâchement, Hopp se ferme.
+#[tauri::command]
+fn win_key_in_window(app: AppHandle, state: St<'_>, down: bool, alone: bool) {
+    let is_win = state.settings.lock().map(|s| s.hotkey.is_win_key()).unwrap_or(false);
+    if !is_win {
+        return;
+    }
+    if down {
+        winkey::mask();
+    } else if alone {
+        winkey::debug_log("fenêtre: Win relâchée seule -> hide");
+        hide_launcher(&app);
+    }
+}
+
 #[tauri::command]
 fn hide_launcher_cmd(app: AppHandle) {
     hide_launcher(&app);
@@ -565,6 +582,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_index,
+            win_key_in_window,
             get_sources,
             get_icons,
             rescan_now,
