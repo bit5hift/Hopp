@@ -521,7 +521,17 @@ pub fn run() {
             }
             match event {
                 WindowEvent::Focused(focused) => {
-                    winkey::debug_log(&format!("launcher: focused={focused}"));
+                    if *focused {
+                        winkey::debug_log("launcher: focused=true");
+                    } else {
+                        let h = window.app_handle().clone();
+                        // On regarde qui a pris le premier plan, juste après.
+                        std::thread::spawn(move || {
+                            std::thread::sleep(Duration::from_millis(30));
+                            winkey::debug_log(&format!("launcher: focused=false -> {}", winkey::foreground_info()));
+                            let _ = h;
+                        });
+                    }
                     if !focused {
                         hide_launcher(window.app_handle());
                     }

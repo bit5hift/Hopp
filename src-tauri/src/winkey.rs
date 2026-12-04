@@ -31,6 +31,28 @@ pub fn set_mode_record() {
     MODE.store(2, Ordering::SeqCst);
 }
 
+/// Fenêtre au premier plan (processus, classe, titre), pour le journal de diagnostic.
+pub fn foreground_info() -> String {
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId};
+        let fg = GetForegroundWindow();
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(fg, Some(&mut pid));
+        let mut cls = [0u16; 128];
+        let n = GetClassNameW(fg, &mut cls) as usize;
+        let mut title = [0u16; 128];
+        let t = GetWindowTextW(fg, &mut title) as usize;
+        format!(
+            "fg_pid={pid} class={} title={:?}",
+            String::from_utf16_lossy(&cls[..n.min(128)]),
+            String::from_utf16_lossy(&title[..t.min(128)])
+        )
+    }
+    #[cfg(not(windows))]
+    String::new()
+}
+
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 
 /// Journal de diagnostic du clavier, seulement en mode dev : %TEMP%\hopp-keys.log.
