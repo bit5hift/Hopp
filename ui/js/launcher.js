@@ -83,6 +83,7 @@ function render() {
   const groups = groupsFor(query);
   flat = [];
   $list.textContent = '';
+  $list.append($dot);
 
   if (!entries.length && scanning && !query.trim()) {
     const g = document.createElement('div');
@@ -128,10 +129,7 @@ function render() {
       const badge = document.createElement('span');
       badge.className = 'badge';
       badge.textContent = e.badge;
-      const dot = document.createElement('span');
-      dot.className = 'dot';
-      dot.setAttribute('aria-hidden', 'true');
-      row.append(dot, icon, txt, badge);
+      row.append(icon, txt, badge);
       $list.append(row);
     }
   }
@@ -146,21 +144,64 @@ function render() {
 
   sel = Math.min(sel, Math.max(flat.length - 1, 0));
   closeActions();
-  updateSelection();
+  updateSelection(false);
 }
 
-function updateSelection() {
+function updateSelection(animate = true) {
   $list.querySelectorAll('.row[aria-selected="true"]').forEach((r) => r.setAttribute('aria-selected', 'false'));
   const row = document.getElementById('opt-' + sel);
   const cur = flat[sel];
   $actionLabel.textContent = cur ? (cur.kind === 'game' ? 'Lancer le jeu' : cur.kind === 'command' ? 'Exécuter' : 'Ouvrir') : 'Chercher sur le web';
   if (!row) {
     $q.removeAttribute('aria-activedescendant');
+    $dot.classList.remove('on');
     return;
   }
   row.setAttribute('aria-selected', 'true');
   $q.setAttribute('aria-activedescendant', row.id);
   row.scrollIntoView({ block: 'nearest' });
+  moveDot(row, animate);
+}
+
+// ------------------------------------------------------------------ point lime
+
+// Un seul point, posé dans la liste (il défile avec elle). Il glisse de la ligne
+// d'avant à la nouvelle en s'étirant un peu, puis se pose pile au centre de la carte.
+const $dot = document.createElement('span');
+$dot.className = 'hopdot';
+$dot.setAttribute('aria-hidden', 'true');
+let dotY = null;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function dotTarget(row) {
+  return row.offsetTop + row.offsetHeight / 2 - 4;
+}
+
+function currentDotY() {
+  const t = getComputedStyle($dot).transform;
+  return t && t !== 'none' ? new DOMMatrixReadOnly(t).m42 : dotY;
+}
+
+function moveDot(row, animate) {
+  const to = dotTarget(row);
+  const from = animate && dotY !== null && $dot.classList.contains('on') ? currentDotY() : null;
+  $dot.getAnimations().forEach((a) => a.cancel());
+  $dot.style.transform = `translateY(${to}px)`;
+  $dot.classList.add('on');
+  dotY = to;
+  if (from === null || Math.abs(to - from) < 1 || reduceMotion.matches) return;
+  const dist = Math.abs(to - from);
+  const stretch = Math.min(1 + dist / 90, 2.6);
+  const mid = from + (to - from) * 0.55;
+  $dot.animate(
+    [
+      { transform: `translateY(${from}px) scale(1, 1)` },
+      { transform: `translateY(${mid}px) scale(${1 / Math.sqrt(stretch)}, ${stretch})`, offset: 0.45 },
+      { transform: `translateY(${to}px) scale(1.15, 0.85)`, offset: 0.85 },
+      { transform: `translateY(${to}px) scale(1, 1)` },
+    ],
+    { duration: Math.min(170 + dist * 0.35, 380), easing: 'cubic-bezier(.3,.75,.25,1)' },
+  );
 }
 
 function move(delta) {
