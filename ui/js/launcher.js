@@ -356,7 +356,8 @@ window.addEventListener('keydown', (ev) => {
       invoke('win_key_in_window', { down: true, alone: true });
     }
     ev.preventDefault();
-  } else if (winDown) {
+  } else if (winDown && ev.keyCode !== 232 && ev.key !== 'Unidentified') {
+    // 232 (0xE8) : notre propre touche masque, qui revient ici. Ce n'est pas une combinaison.
     winAlone = false;
   }
 }, true);
