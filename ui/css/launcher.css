@@ -64,7 +64,7 @@ html:not(.native) .launcher { inset: 0; border-radius: 18px; border: 1px solid r
   border-top: 1px solid var(--line);
   font-size: 13px; color: var(--muted);
 }
-.foot .brand { display: flex; align-items: center; gap: 8px; color: var(--text); font-family: var(--display); font-weight: 700; font-size: 15px; }
+.foot .brand { display: flex; align-items: center; gap: 8px; color: var(--text); font-family: var(--brand); font-weight: 700; font-size: 15px; }
 .foot .brand img { border-radius: 5px; }
 .foot .status { font-size: 12px; }
 .foot .spacer { flex: 1; }

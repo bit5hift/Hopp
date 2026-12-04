@@ -55,6 +55,7 @@ fn place_launcher(app: &AppHandle, w: &WebviewWindow) {
 
 fn show_launcher(app: &AppHandle) {
     let Some(w) = launcher(app) else { return };
+    winkey::debug_log("launcher: show");
     place_launcher(app, &w);
     let _ = w.show();
     let _ = w.unminimize();
@@ -64,14 +65,22 @@ fn show_launcher(app: &AppHandle) {
 
 fn hide_launcher(app: &AppHandle) {
     if let Some(w) = launcher(app) {
+        if w.is_visible().unwrap_or(false) {
+            winkey::debug_log("launcher: hide");
+        }
         let _ = w.hide();
         let _ = app.emit_to(LAUNCHER, "launcher-hidden", ());
     }
 }
 
+/// Bascule selon l'état réel : visible -> on masque, masqué -> on affiche.
+/// (Quand Hopp perd le focus, il se masque tout seul : voir `on_window_event` et l'écouteur
+/// `blur` côté interface.)
 fn toggle_launcher(app: &AppHandle) {
     let Some(w) = launcher(app) else { return };
-    if w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) {
+    let visible = w.is_visible().unwrap_or(false);
+    winkey::debug_log(&format!("toggle: visible={visible} focused={:?}", w.is_focused().ok()));
+    if visible {
         hide_launcher(app);
     } else {
         show_launcher(app);
@@ -511,7 +520,12 @@ pub fn run() {
                 return;
             }
             match event {
-                WindowEvent::Focused(false) => hide_launcher(window.app_handle()),
+                WindowEvent::Focused(focused) => {
+                    winkey::debug_log(&format!("launcher: focused={focused}"));
+                    if !focused {
+                        hide_launcher(window.app_handle());
+                    }
+                }
                 WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
                     hide_launcher(window.app_handle());

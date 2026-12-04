@@ -338,6 +338,11 @@ document.addEventListener('mousedown', (ev) => {
   if (ev.target !== $q) setTimeout(() => $q.focus(), 0);
 });
 
+// Comme Raycast : dès que Hopp perd le focus (clic ailleurs, Alt+Tab), il se masque.
+window.addEventListener('blur', () => {
+  setTimeout(() => { if (!document.hasFocus()) invoke('hide_launcher_cmd'); }, 60);
+});
+
 // ------------------------------------------------------------------ démarrage
 
 (async () => {

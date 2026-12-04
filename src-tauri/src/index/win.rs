@@ -3,6 +3,7 @@
 use super::{Entry, IconRef, Kind, Launch};
 use serde::Deserialize;
 use std::os::windows::process::CommandExt;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY};
@@ -300,23 +301,76 @@ fn steam_root() -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
-fn steam_icon(root: &Path, appid: &str) -> IconRef {
+/// Icône d'un jeu Steam, de la plus fidèle à la plus approximative :
+/// icône du cache Steam, .ico du raccourci Steam, icône de l'exécutable du jeu, puis jaquette.
+fn steam_icon(root: &Path, appid: &str, game_dir: Option<&Path>, url_icons: &HashMap<String, String>) -> IconRef {
     let cache = root.join(r"appcache\librarycache");
     let old = cache.join(format!("{appid}_icon.jpg"));
     if old.exists() {
         return IconRef::Image(old.to_string_lossy().to_string());
     }
     // Nouveau format : un dossier par jeu, l'icône est nommée par son empreinte SHA-1.
-    if let Ok(rd) = std::fs::read_dir(cache.join(appid)) {
-        for e in rd.flatten() {
-            let p = e.path();
-            let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-            if stem.len() == 40 && stem.chars().all(|c| c.is_ascii_hexdigit()) {
-                return IconRef::Image(p.to_string_lossy().to_string());
-            }
+    let mut files = Vec::new();
+    walk(&cache.join(appid), 3, &["jpg", "png", "ico"], &mut files);
+    for p in &files {
+        let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        if stem.len() == 40 && stem.chars().all(|c| c.is_ascii_hexdigit()) {
+            return IconRef::Image(p.to_string_lossy().to_string());
+        }
+    }
+    if let Some(ico) = url_icons.get(appid).filter(|p| exists(p)) {
+        return IconRef::Shell(ico.clone());
+    }
+    if let Some(exe) = game_dir.and_then(main_exe) {
+        return IconRef::Shell(exe);
+    }
+    for name in ["library_600x900.jpg", "header.jpg"] {
+        if let Some(p) = files.iter().find(|p| p.file_name().map(|n| n == name).unwrap_or(false)) {
+            return IconRef::Image(p.to_string_lossy().to_string());
         }
     }
     IconRef::None
+}
+
+/// L'exécutable principal d'un dossier de jeu : le plus gros .exe qui n'est pas un outil annexe.
+fn main_exe(dir: &Path) -> Option<String> {
+    let mut exes = Vec::new();
+    walk(dir, 4, &["exe"], &mut exes);
+    const SKIP: &[&str] = &["unins", "crash", "redist", "setup", "prereq", "dxsetup", "vcredist", "vc_redist", "easyanticheat", "eac", "battleye", "report", "helper", "cefprocess", "dotnet", "directx", "install", "updater", "uploader"];
+    exes.into_iter()
+        .filter(|p| {
+            let n = p.file_name().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+            let full = p.to_string_lossy().to_lowercase();
+            !SKIP.iter().any(|k| n.contains(k)) && !full.contains("_commonredist") && !full.contains("\\redist")
+        })
+        .max_by_key(|p| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0))
+        .map(|p| p.to_string_lossy().to_string())
+}
+
+/// Icônes des raccourcis Steam (.url) du menu Démarrer et du Bureau, par appid.
+fn steam_url_icons() -> HashMap<String, String> {
+    let mut dirs = Vec::new();
+    for (var, sub) in [("ProgramData", r"Microsoft\Windows\Start Menu\Programs"), ("APPDATA", r"Microsoft\Windows\Start Menu\Programs"), ("USERPROFILE", "Desktop"), ("PUBLIC", "Desktop")] {
+        if let Some(p) = env_path(var) {
+            dirs.push(p.join(sub));
+        }
+    }
+    let mut files = Vec::new();
+    for d in &dirs {
+        walk(d, 5, &["url"], &mut files);
+    }
+    let mut out = HashMap::new();
+    for f in files {
+        let Ok(text) = std::fs::read_to_string(&f) else { continue };
+        let url = text.lines().find_map(|l| l.trim().strip_prefix("URL="));
+        let icon = text.lines().find_map(|l| l.trim().strip_prefix("IconFile="));
+        if let (Some(url), Some(icon)) = (url, icon) {
+            if let Some(id) = url.trim().strip_prefix("steam://rungameid/") {
+                out.insert(id.trim().to_string(), icon.trim().to_string());
+            }
+        }
+    }
+    out
 }
 
 pub fn steam() -> Vec<Entry> {
@@ -333,6 +387,7 @@ pub fn steam() -> Vec<Entry> {
         }
     }
     // Outils Steam qui ne sont pas des jeux.
+    let url_icons = steam_url_icons();
     const TOOLS: &[&str] = &["228980", "1070560", "1391110", "1628350", "1493710", "2180100", "250820"];
     let mut out = Vec::new();
     for lib in libs {
@@ -351,7 +406,8 @@ pub fn steam() -> Vec<Entry> {
             if TOOLS.contains(&appid.as_str()) || nl.starts_with("proton") || nl.starts_with("steam linux runtime") || nl.contains("redistributable") {
                 continue;
             }
-            let icon = steam_icon(&root, &appid);
+            let game_dir = get("installdir").map(|d| lib.join(r"steamapps\common").join(d)).filter(|d| d.exists());
+            let icon = steam_icon(&root, &appid, game_dir.as_deref(), &url_icons);
             out.push(entry(format!("steam:{appid}"), name, Kind::Game, "steam", "Steam", shell(format!("steam://rungameid/{appid}")), icon, None));
         }
     }

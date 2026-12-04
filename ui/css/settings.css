@@ -3,7 +3,7 @@ nav {
   border-right: 1px solid var(--line); background: var(--fill);
   position: relative; z-index: 6;
 }
-.nav-brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 18px; font-family: var(--display); font-weight: 700; font-size: 17px; }
+.nav-brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 18px; font-family: var(--display); font-weight: 600; font-size: 17px; letter-spacing: -0.01em; }
 .nav-brand img { border-radius: 7px; }
 .tab {
   text-align: left; height: 40px; padding: 0 12px; border-radius: 9px; border: none; cursor: pointer;
@@ -71,5 +71,5 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .soon { max-width: 460px; line-height: 1.5; font-size: 15px; }
 .about { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
 .about img { border-radius: 22px; box-shadow: 0 20px 50px rgba(110,86,248,.35); margin-bottom: 8px; }
-.wordmark { font-family: var(--display); font-weight: 700; font-size: 44px; margin: 0 !important; }
+.wordmark { font-family: var(--brand); font-weight: 700; font-size: 44px; margin: 0 !important; }
 .tag { font-family: var(--display); font-size: 18px; margin: 6px 0 14px; }

@@ -6,7 +6,7 @@
 html:not(.native) .panel { border-radius: 18px; border: 1px solid rgba(255,255,255,0.09); }
 .drag { position: absolute; left: 0; right: 90px; top: 0; height: 44px; z-index: 5; }
 
-h1 { margin: 0; font-family: var(--display); font-weight: 600; }
+h1 { margin: 0; font-family: var(--display); font-weight: 600; letter-spacing: -0.025em; }
 p { margin: 0; }
 .muted { color: var(--muted); }
 

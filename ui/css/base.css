@@ -1,15 +1,15 @@
 /* Hopp : jetons de design communs aux trois fenêtres. */
 
 @font-face {
-  font-family: "Inter";
-  src: url("../fonts/inter.woff2") format("woff2");
+  font-family: "Geist";
+  src: url("../fonts/geist.woff2") format("woff2");
   font-weight: 100 900;
   font-display: block;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191-2194, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Inter";
-  src: url("../fonts/inter-ext.woff2") format("woff2");
+  font-family: "Geist";
+  src: url("../fonts/geist-ext.woff2") format("woff2");
   font-weight: 100 900;
   font-display: block;
   unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
@@ -42,8 +42,10 @@
   --sel: color-mix(in srgb, var(--accent) 22%, transparent);
   --sel-line: color-mix(in srgb, var(--accent) 50%, transparent);
 
-  --font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --display: "Space Grotesk", "Inter", "Segoe UI", sans-serif;
+  /* Geist pour toute l'interface ; Space Grotesk reste réservée au nom « hopp ». */
+  --font: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display: "Geist", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --brand: "Space Grotesk", "Geist", sans-serif;
   --spring: cubic-bezier(.34, 1.56, .64, 1);
 
   color-scheme: dark;
@@ -78,6 +80,8 @@ html, body {
   color: var(--text);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: "ss01", "cv11";
+  letter-spacing: -0.005em;
   user-select: none;
   cursor: default;
 }

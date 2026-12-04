@@ -33,6 +33,38 @@ pub fn set_mode_record() {
 
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 
+/// Journal de diagnostic du clavier, seulement en mode dev : %TEMP%\hopp-keys.log.
+/// Écrit par un fil à part pour ne jamais ralentir le hook.
+pub fn debug_log(line: &str) {
+    #[cfg(debug_assertions)]
+    {
+        use std::sync::mpsc::{channel, Sender};
+        use std::sync::Mutex;
+        static TX: OnceLock<Mutex<Sender<String>>> = OnceLock::new();
+        let tx = TX.get_or_init(|| {
+            let (tx, rx) = channel::<String>();
+            std::thread::spawn(move || {
+                use std::io::Write;
+                let path = std::env::temp_dir().join("hopp-keys.log");
+                let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).ok();
+                for l in rx {
+                    if let Some(f) = f.as_mut() {
+                        let _ = writeln!(f, "{l}");
+                        let _ = f.flush();
+                    }
+                }
+            });
+            Mutex::new(tx)
+        });
+        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() % 1_000_000).unwrap_or(0);
+        if let Ok(tx) = tx.lock() {
+            let _ = tx.send(format!("{ms:>6} {line}"));
+        }
+    }
+    #[cfg(not(debug_assertions))]
+    let _ = line;
+}
+
 pub fn install(cb: impl Fn(Tap) + Send + Sync + 'static) {
     let _ = CALLBACK.set(Box::new(cb));
     if INSTALLED.swap(true, Ordering::SeqCst) {
@@ -53,7 +85,7 @@ mod imp {
         VIRTUAL_KEY, VK_LWIN, VK_RWIN,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
+        CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, SetWindowsHookExW, TranslateMessage,
         KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN,
         WM_SYSKEYUP,
     };
@@ -85,6 +117,16 @@ mod imp {
                 let up = msg == WM_KEYUP || msg == WM_SYSKEYUP;
                 let held = HELD.load(Ordering::SeqCst);
                 let replayed = RELEASED_TO_OS.load(Ordering::SeqCst);
+                if is_win || held || replayed {
+                    let fg = GetForegroundWindow();
+                    let mut pid = 0u32;
+                    GetWindowThreadProcessId(fg, Some(&mut pid));
+                    super::debug_log(&format!(
+                        "key vk={vk:#04x} msg={msg:#06x} flags={:#x} held={held} replayed={replayed} mode={mode} fg_pid={pid} self={}",
+                        kb.flags.0,
+                        pid == std::process::id()
+                    ));
+                }
 
                 if is_win && down {
                     if !held && !replayed {
@@ -124,6 +166,8 @@ mod imp {
                         return LRESULT(1);
                     }
                 }
+            } else if (kb.vkCode as u16 == VK_LWIN.0 || kb.vkCode as u16 == VK_RWIN.0) && mode != 0 {
+                super::debug_log(&format!("key injecté vk={:#04x} msg={:#06x} (laissé passer)", kb.vkCode, wparam.0));
             } else if mode == 0 && (HELD.load(Ordering::SeqCst) || RELEASED_TO_OS.load(Ordering::SeqCst)) {
                 HELD.store(false, Ordering::SeqCst);
                 RELEASED_TO_OS.store(false, Ordering::SeqCst);
@@ -138,9 +182,11 @@ mod imp {
             .spawn(|| unsafe {
                 let hmod = GetModuleHandleW(None).ok();
                 let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(proc), hmod.map(|h| h.into()), 0);
-                if hook.is_err() {
+                if let Err(e) = &hook {
+                    super::debug_log(&format!("hook: échec de l'installation : {e}"));
                     return;
                 }
+                super::debug_log("hook: installé");
                 let mut msg = MSG::default();
                 while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                     let _ = TranslateMessage(&msg);

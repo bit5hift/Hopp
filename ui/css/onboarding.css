@@ -1,7 +1,7 @@
 .ob { flex-direction: column; padding: 40px 48px 28px; }
 .ob header { display: flex; align-items: center; gap: 10px; position: relative; z-index: 6; }
 .ob header img { border-radius: 7px; }
-.ob .word { font-family: var(--display); font-weight: 700; font-size: 20px; }
+.ob .word { font-family: var(--brand); font-weight: 700; font-size: 20px; }
 .ob .step-of { font-size: 13px; margin-right: 34px; }
 .grow { flex: 1; }
 
