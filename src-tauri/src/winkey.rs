@@ -1,11 +1,12 @@
 //! Touche Windows seule comme raccourci.
 //!
 //! RegisterHotKey ne sait pas capter la touche Windows toute seule. On pose donc
-//! un hook clavier bas niveau : si la touche Windows est pressée puis relâchée
-//! sans autre touche entre les deux, on bloque son relâchement, on envoie une
-//! touche « masque » inutilisée (0xE8, comme AutoHotkey) puis le relâchement :
-//! Windows n'ouvre pas le menu Démarrer, et Hopp apparaît à la place.
-//! Win + lettre (Win+E, Win+L…) continue de marcher normalement.
+//! un hook clavier bas niveau qui **retient** l'appui sur la touche Windows :
+//! Windows ne le voit pas tant qu'on ne sait pas ce que l'utilisateur veut faire.
+//! - Win relâchée seule : on avale aussi le relâchement. Windows n'a rien vu,
+//!   donc pas de menu Démarrer, ni à l'ouverture ni à la fermeture de Hopp.
+//! - Une autre touche arrive pendant que Win est tenue (Win+E, Win+L…) : on
+//!   rejoue l'appui sur Win puis cette touche, et la combinaison marche normalement.
 
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::OnceLock;
@@ -44,33 +45,30 @@ pub fn install(cb: impl Fn(Tap) + Send + Sync + 'static) {
 #[cfg(windows)]
 mod imp {
     use super::*;
-    use std::sync::atomic::AtomicBool;
+    use std::sync::atomic::{AtomicBool, AtomicU16};
     use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY,
         VIRTUAL_KEY, VK_LWIN, VK_RWIN,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
-        KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN,
+        KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN,
         WM_SYSKEYUP,
     };
 
-    static WIN_DOWN: AtomicBool = AtomicBool::new(false);
-    static OTHER: AtomicBool = AtomicBool::new(false);
+    /// Win est tenue et retenue (Windows ne l'a pas vue).
+    static HELD: AtomicBool = AtomicBool::new(false);
+    /// Win a été rejouée vers Windows (une combinaison est en cours).
+    static RELEASED_TO_OS: AtomicBool = AtomicBool::new(false);
+    static HELD_VK: AtomicU16 = AtomicU16::new(0);
 
-    fn key(vk: u16, up: bool) -> INPUT {
+    fn key(vk: u16, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
         INPUT {
             r#type: INPUT_KEYBOARD,
             Anonymous: INPUT_0 {
-                ki: KEYBDINPUT {
-                    wVk: VIRTUAL_KEY(vk),
-                    wScan: 0,
-                    dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
-                    time: 0,
-                    dwExtraInfo: 0,
-                },
+                ki: KEYBDINPUT { wVk: VIRTUAL_KEY(vk), wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: 0 },
             },
         }
     }
@@ -85,18 +83,38 @@ mod imp {
                 let msg = wparam.0 as u32;
                 let down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
                 let up = msg == WM_KEYUP || msg == WM_SYSKEYUP;
+                let held = HELD.load(Ordering::SeqCst);
+                let replayed = RELEASED_TO_OS.load(Ordering::SeqCst);
+
                 if is_win && down {
-                    if !WIN_DOWN.swap(true, Ordering::SeqCst) {
-                        OTHER.store(false, Ordering::SeqCst);
+                    if !held && !replayed {
+                        HELD.store(true, Ordering::SeqCst);
+                        HELD_VK.store(vk, Ordering::SeqCst);
                     }
-                } else if !is_win && down && WIN_DOWN.load(Ordering::SeqCst) {
-                    OTHER.store(true, Ordering::SeqCst);
+                    // Appui retenu (et ses répétitions) : Windows ne voit rien pour l'instant.
+                    if !replayed {
+                        return LRESULT(1);
+                    }
+                } else if !is_win && down && held && !replayed {
+                    // Combinaison Win + touche : on rejoue Win puis cette touche, dans l'ordre.
+                    RELEASED_TO_OS.store(true, Ordering::SeqCst);
+                    HELD.store(false, Ordering::SeqCst);
+                    let win = HELD_VK.load(Ordering::SeqCst);
+                    let mut f = KEYBD_EVENT_FLAGS(0);
+                    if (kb.flags.0 & LLKHF_EXTENDED.0) != 0 {
+                        f |= KEYEVENTF_EXTENDEDKEY;
+                    }
+                    let inputs = [key(win, 0, KEYEVENTF_EXTENDEDKEY), key(vk, kb.scanCode as u16, f)];
+                    SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+                    return LRESULT(1);
                 } else if is_win && up {
-                    WIN_DOWN.store(false, Ordering::SeqCst);
-                    if !OTHER.load(Ordering::SeqCst) {
-                        // Masque + relâchement : pas de menu Démarrer.
-                        let inputs = [key(0xE8, false), key(0xE8, true), key(vk, true)];
-                        SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+                    if replayed {
+                        // Fin d'une combinaison : le relâchement passe normalement.
+                        RELEASED_TO_OS.store(false, Ordering::SeqCst);
+                        HELD.store(false, Ordering::SeqCst);
+                    } else if held {
+                        // Win tapée seule : on avale le relâchement, Windows n'a rien vu.
+                        HELD.store(false, Ordering::SeqCst);
                         let tap = if mode == 2 { Tap::Recorded } else { Tap::Toggle };
                         std::thread::spawn(move || {
                             if let Some(cb) = CALLBACK.get() {
@@ -106,6 +124,9 @@ mod imp {
                         return LRESULT(1);
                     }
                 }
+            } else if mode == 0 && (HELD.load(Ordering::SeqCst) || RELEASED_TO_OS.load(Ordering::SeqCst)) {
+                HELD.store(false, Ordering::SeqCst);
+                RELEASED_TO_OS.store(false, Ordering::SeqCst);
             }
         }
         CallNextHookEx(None, code, wparam, lparam)
