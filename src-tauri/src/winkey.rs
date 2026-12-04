@@ -105,6 +105,12 @@ pub fn debug_log(line: &str) {
     let _ = line;
 }
 
+/// Remet le hook en tête de la chaîne des hooks clavier (voir `imp::refresh`).
+pub fn refresh() {
+    #[cfg(windows)]
+    imp::refresh();
+}
+
 pub fn install(cb: impl Fn(Tap) + Send + Sync + 'static) {
     let _ = CALLBACK.set(Box::new(cb));
     if INSTALLED.swap(true, Ordering::SeqCst) {
@@ -296,21 +302,51 @@ mod imp {
         }
     }
 
+    /// Fil du hook, pour lui demander de se réinstaller.
+    static HOOK_TID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    const WM_REHOOK: u32 = 0x8000 + 1; // WM_APP + 1
+
+    /// Remet notre hook en tête de la chaîne. Un hook clavier posé après le nôtre (la vue
+    /// web en pose un quand la fenêtre de Hopp a le focus) passe avant nous et peut garder
+    /// les touches pour lui : Windows voit alors la touche Windows sans qu'on puisse la retenir.
+    pub fn refresh() {
+        let tid = HOOK_TID.load(Ordering::SeqCst);
+        if tid != 0 {
+            unsafe {
+                let _ = windows::Win32::UI::WindowsAndMessaging::PostThreadMessageW(tid, WM_REHOOK, WPARAM(0), LPARAM(0));
+            }
+        }
+    }
+
     pub fn spawn() {
         std::thread::Builder::new()
             .name("hopp-winkey".into())
             .spawn(|| unsafe {
+                use windows::Win32::UI::WindowsAndMessaging::UnhookWindowsHookEx;
                 let hmod = GetModuleHandleW(None).ok();
-                let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(proc), hmod.map(|h| h.into()), 0);
-                if let Err(e) = &hook {
-                    super::debug_log(&format!("hook: échec de l'installation : {e}"));
-                    return;
-                }
+                let install = || SetWindowsHookExW(WH_KEYBOARD_LL, Some(proc), hmod.map(|h| h.into()), 0);
+                let mut hook = match install() {
+                    Ok(h) => h,
+                    Err(e) => {
+                        super::debug_log(&format!("hook: échec de l'installation : {e}"));
+                        return;
+                    }
+                };
+                HOOK_TID.store(windows::Win32::System::Threading::GetCurrentThreadId(), Ordering::SeqCst);
                 super::debug_log("hook: installé");
                 #[cfg(debug_assertions)]
                 diag::install();
                 let mut msg = MSG::default();
                 while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                    if msg.message == WM_REHOOK {
+                        // Le nouveau d'abord, puis l'ancien : jamais d'instant sans hook.
+                        if let Ok(h) = install() {
+                            let _ = UnhookWindowsHookEx(hook);
+                            hook = h;
+                            super::debug_log("hook: remis en tête");
+                        }
+                        continue;
+                    }
                     let _ = TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }

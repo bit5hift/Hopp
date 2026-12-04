@@ -534,6 +534,15 @@ pub fn run() {
                 WindowEvent::Focused(focused) => {
                     if *focused {
                         winkey::debug_log("launcher: focused=true");
+                        // La vue web peut poser son propre hook clavier en prenant le focus :
+                        // on repasse devant, tout de suite puis un peu après.
+                        winkey::refresh();
+                        std::thread::spawn(|| {
+                            for ms in [150u64, 600] {
+                                std::thread::sleep(std::time::Duration::from_millis(ms));
+                                winkey::refresh();
+                            }
+                        });
                     } else {
                         let h = window.app_handle().clone();
                         // On regarde qui a pris le premier plan, juste après.
