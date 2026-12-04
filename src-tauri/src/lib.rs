@@ -428,6 +428,20 @@ fn win_key_in_window(app: AppHandle, state: St<'_>, down: bool, alone: bool) {
     }
     if down {
         winkey::mask();
+        // On n'attend pas le relâchement côté page (pas toujours transmis) : on surveille
+        // la touche nous-mêmes et on ferme Hopp dès qu'elle est relâchée.
+        let app = app.clone();
+        std::thread::spawn(move || {
+            for _ in 0..500 {
+                std::thread::sleep(std::time::Duration::from_millis(8));
+                if !winkey::win_is_down() {
+                    winkey::debug_log("fenêtre: Win relâchée -> hide");
+                    let a = app.clone();
+                    let _ = app.run_on_main_thread(move || hide_launcher(&a));
+                    return;
+                }
+            }
+        });
     } else if alone {
         winkey::debug_log("fenêtre: Win relâchée seule -> hide");
         hide_launcher(&app);

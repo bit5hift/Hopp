@@ -362,12 +362,11 @@ window.addEventListener('keydown', (ev) => {
   }
 }, true);
 window.addEventListener('keyup', (ev) => {
-  if ((ev.key === 'Meta' || ev.key === 'OS') && winDown) {
-    winDown = false;
-    invoke('win_key_in_window', { down: false, alone: winAlone });
-  }
+  // Le relâchement est surveillé côté Rust ; ici on remet juste l'état à zéro.
+  if (ev.key === 'Meta' || ev.key === 'OS') winDown = false;
 }, true);
 window.addEventListener('blur', () => { winDown = false; });
+listen('launcher-hidden', () => { winDown = false; });
 
 // ------------------------------------------------------------------ démarrage
 

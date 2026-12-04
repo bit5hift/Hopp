@@ -112,6 +112,17 @@ pub fn mask() {
     imp::mask();
 }
 
+/// La touche Windows est-elle physiquement enfoncée ?
+pub fn win_is_down() -> bool {
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+        (GetAsyncKeyState(0x5B) as u16 & 0x8000) != 0 || (GetAsyncKeyState(0x5C) as u16 & 0x8000) != 0
+    }
+    #[cfg(not(windows))]
+    false
+}
+
 /// Remet le hook en tête de la chaîne des hooks clavier (voir `imp::refresh`).
 pub fn refresh() {
     #[cfg(windows)]
